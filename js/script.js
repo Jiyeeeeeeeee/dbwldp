@@ -1,5 +1,5 @@
 const projects = [
-    {
+  {
     id: "project-6",
     year: "2026",
     title: { ko: "No shot like screenshot", en: "Indexing Assemblage" },
@@ -7,12 +7,21 @@ const projects = [
     meta: {
       ko: {
         year: "2026",
+        size: "148×210 mm",
+        pages: "44p",
       },
     },
+    description: {
+      ko: "Korean translation and design of Dunja Nešović's No Shot Like Screenshot, an essay on the screenshot through aesthetics, technology, and mediation.",
+      en: "Korean translation and design of Dunja Nešović's No Shot Like Screenshot, an essay on the screenshot through aesthetics, technology, and mediation."
+    },
     images: [
-            { src: "images/inc-1.jpg", alt: { ko: "프로젝트 이미지 2", en: "project image 2" } },
+      { src: "images/inc-1.jpg", alt: { ko: "프로젝트 이미지 2", en: "project image 2" } },
+      { src: "images/inc-2.jpg", alt: { ko: "프로젝트 이미지 2", en: "project image 2" } },
+      { src: "images/inc-3.jpg", alt: { ko: "프로젝트 이미지 2", en: "project image 2" } },
+      { src: "images/inc-4.jpg", alt: { ko: "프로젝트 이미지 2", en: "project image 2" } },
+      { src: "images/inc-5.jpg", alt: { ko: "프로젝트 이미지 2", en: "project image 2" } },
     ]
-
   },
   {
     id: "project-5",
@@ -41,16 +50,13 @@ const projects = [
       ko: "An archive of 36 non-hierarchical surfaces made from 336 index labels.",
       en: "An archive of 36 non-hierarchical surfaces made from 336 index labels."
     },
-images: [
-  { src: "images/indexing-1.jpg", alt: { ko: "프로젝트 이미지 1", en: "project image 1" } },
-  { src: "images/indexing-2.jpg", alt: { ko: "프로젝트 이미지 2", en: "project image 2" } },
-  { src: "images/indexing-3.jpg", alt: { ko: "프로젝트 이미지 3", en: "project image 3" } },
-  { src: "images/indexing-4.jpg", alt: { ko: "프로젝트 이미지 4", en: "project image 4" } }
-]
-
+    images: [
+      { src: "images/indexing-1.jpg", alt: { ko: "프로젝트 이미지 1", en: "project image 1" } },
+      { src: "images/indexing-2.jpg", alt: { ko: "프로젝트 이미지 2", en: "project image 2" } },
+      { src: "images/indexing-3.jpg", alt: { ko: "프로젝트 이미지 3", en: "project image 3" } },
+      { src: "images/indexing-4.jpg", alt: { ko: "프로젝트 이미지 4", en: "project image 4" } }
+    ]
   },
-
-
   {
     id: "project-4",
     year: "2026",
@@ -62,15 +68,13 @@ images: [
       ko: "그래픽",
       en: "graphic"
     },
-
     meta: {
       ko: {
         year: "2026",
-        paper: "고지서",
+        paper: "고지서 위 패턴 출력",
         printing: "디지털 출력"
       }
     },
-
     images: [
       { src: "images/Indexing-6.jpeg", alt: { ko: "프로젝트 이미지 1" } },
       { src: "images/Indexing-7.jpeg", alt: { ko: "프로젝트 이미지 2" } },
@@ -86,8 +90,6 @@ images: [
       { src: "images/Indexing-17.jpeg", alt: { ko: "프로젝트 이미지 12" } }
     ]
   },
-
-
   {
     id: "project-3",
     year: "2026",
@@ -148,7 +150,6 @@ images: [
       ko: {
         year: "2025",
         size: "130×200 mm",
-        production: "인터프로프린트",
         paper: "백색 모조지",
         printing: "인디고 1도 인쇄",
         pages: "44p"
@@ -156,7 +157,6 @@ images: [
       en: {
         year: "2025",
         size: "130×200 mm",
-        production: "Interpro Print",
         paper: "White woodfree paper",
         printing: "Indigo 1-color printing",
         pages: "44p"
@@ -222,6 +222,7 @@ const slides = projects.flatMap((project) => {
     ...item,
     title: project.title.ko,
     meta: project.meta?.ko || {},
+    description: project.description?.ko || "",
     projectId: project.id
   }));
 });
@@ -242,6 +243,206 @@ const caption = document.querySelector(".slide-caption");
 
 let currentSlide = 0;
 let blueCaption = null;
+let baseCaptionHsl = null;
+
+
+/* Caption contrast settings
+   이미지에서 캡션과 겹치는 영역을 분석해서
+   1) 파란 캡션과 비슷한 색의 픽셀이 많으면 채도를 떨어뜨리고
+   2) 그때 배경과 밝기까지 비슷하면 밝기를 반대쪽으로 밀어냅니다. */
+
+const CONTRAST_SETTINGS = {
+  // 채도
+  saturationGap: 0.3,       // 채도 차이가 이 값보다 작으면 비슷하다고 판단 (0–1)
+  hueGap: 40,               // 색상 차이가 이 각도보다 작으면 비슷하다고 판단 (0–180)
+  minPixelSaturation: 0.12, // 이보다 채도가 낮은 픽셀(무채색)은 색 비교에서 제외
+  startRatio: 0.15,         // 비슷한 픽셀이 이 비율부터 보정 시작
+  fullRatio: 0.5,           // 이 비율 이상이면 보정 최대
+  minSaturation: 0.1,       // 최대 보정 시 남는 채도 배율 (0 = 완전 무채색)
+
+  // 밝기
+  adjustLightness: true,    // false로 두면 밝기는 건드리지 않음
+  lightnessGap: 0.35,       // 글자와 배경의 밝기 차이를 최소 이만큼 확보 (0–1)
+  lightnessMin: 0.08,       // 글자가 어두워질 수 있는 한계
+  lightnessMax: 0.92,       // 글자가 밝아질 수 있는 한계
+
+  // 성능
+  sampleSize: 160           // 분석용 캔버스 최대 너비(px). 작을수록 빠름
+};
+
+const sampleCanvas = document.createElement("canvas");
+const sampleContext = sampleCanvas.getContext("2d", {
+  willReadFrequently: true
+});
+
+
+/* Color helpers */
+
+function parseRgb(colorString) {
+  const values = colorString.match(/[\d.]+/g);
+  if (!values || values.length < 3) return null;
+  return values.slice(0, 3).map(Number);
+}
+
+function rgbToHsl(r, g, b) {
+  r /= 255;
+  g /= 255;
+  b /= 255;
+
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+
+  if (max === min) {
+    return { h: 0, s: 0, l };
+  }
+
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+
+  let h;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+
+  return { h: h * 60, s, l };
+}
+
+function hueDistance(a, b) {
+  const diff = Math.abs(a - b) % 360;
+  return Math.min(diff, 360 - diff);
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+
+/* Analyze the image area under the caption */
+
+function analyzeBackground(media, imageRect, overlap) {
+  const scaleX = media.naturalWidth / imageRect.width;
+  const scaleY = media.naturalHeight / imageRect.height;
+
+  const sx = (overlap.left - imageRect.left) * scaleX;
+  const sy = (overlap.top - imageRect.top) * scaleY;
+  const sw = (overlap.right - overlap.left) * scaleX;
+  const sh = (overlap.bottom - overlap.top) * scaleY;
+
+  const displayWidth = overlap.right - overlap.left;
+  const displayHeight = overlap.bottom - overlap.top;
+  const ratio = Math.min(1, CONTRAST_SETTINGS.sampleSize / displayWidth);
+
+  const tw = Math.max(1, Math.round(displayWidth * ratio));
+  const th = Math.max(1, Math.round(displayHeight * ratio));
+
+  sampleCanvas.width = tw;
+  sampleCanvas.height = th;
+  sampleContext.drawImage(media, sx, sy, sw, sh, 0, 0, tw, th);
+
+  const data = sampleContext.getImageData(0, 0, tw, th).data;
+
+  let similar = 0;
+  let counted = 0;
+  let lightnessSum = 0;
+
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 10) continue; // 투명 픽셀 제외
+
+    counted++;
+
+    const pixel = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+    lightnessSum += pixel.l;
+
+    if (pixel.s < CONTRAST_SETTINGS.minPixelSaturation) continue;
+
+    const closeSaturation =
+      Math.abs(pixel.s - baseCaptionHsl.s) < CONTRAST_SETTINGS.saturationGap;
+
+    const closeHue =
+      hueDistance(pixel.h, baseCaptionHsl.h) < CONTRAST_SETTINGS.hueGap;
+
+    if (closeSaturation && closeHue) {
+      similar++;
+    }
+  }
+
+  return {
+    similarity: counted ? similar / counted : 0,
+    lightness: counted ? lightnessSum / counted : 0.5
+  };
+}
+
+
+/* Decide caption lightness that stays away from the background */
+
+function pushLightness(captionL, backgroundL) {
+  const { lightnessGap, lightnessMin, lightnessMax } = CONTRAST_SETTINGS;
+
+  if (Math.abs(captionL - backgroundL) >= lightnessGap) {
+    return captionL;
+  }
+
+  // 배경이 밝으면 글자를 어둡게, 어두우면 밝게
+  return backgroundL >= 0.5
+    ? clamp(backgroundL - lightnessGap, lightnessMin, lightnessMax)
+    : clamp(backgroundL + lightnessGap, lightnessMin, lightnessMax);
+}
+
+
+/* Apply saturation + lightness correction */
+
+function resetCaptionContrast() {
+  if (!blueCaption) return;
+  blueCaption.style.removeProperty("--caption-blue-adjusted");
+}
+
+function updateCaptionContrast(media, imageRect, overlap) {
+  if (!blueCaption || !baseCaptionHsl) return;
+
+  if (media.tagName !== "IMG") {
+    resetCaptionContrast();
+    return;
+  }
+
+  let background;
+
+  try {
+    background = analyzeBackground(media, imageRect, overlap);
+  } catch (error) {
+    // 이미지가 다른 도메인에 있거나 file://로 열었을 때 캔버스를 읽을 수 없음
+    resetCaptionContrast();
+    return;
+  }
+
+  const { startRatio, fullRatio, minSaturation, adjustLightness } =
+    CONTRAST_SETTINGS;
+
+  // 0(보정 없음) ~ 1(최대 보정)
+  const amount = clamp(
+    (background.similarity - startRatio) / (fullRatio - startRatio),
+    0,
+    1
+  );
+
+  if (amount === 0) {
+    resetCaptionContrast();
+    return;
+  }
+
+  const { h, s, l } = baseCaptionHsl;
+
+  const newS = s * (1 - amount * (1 - minSaturation));
+
+  const newL = adjustLightness
+    ? l + (pushLightness(l, background.lightness) - l) * amount
+    : l;
+
+  blueCaption.style.setProperty(
+    "--caption-blue-adjusted",
+    `hsl(${h.toFixed(1)}, ${(newS * 100).toFixed(1)}%, ${(newL * 100).toFixed(1)}%)`
+  );
+}
 
 
 /* Format caption */
@@ -254,7 +455,11 @@ function formatCaption(slide) {
       value !== ""
     );
 
-  return [slide.title, ...metaValues].join(", ");
+  const line = [slide.title, ...metaValues].join(", ");
+
+  return slide.description
+    ? `${line}. ${slide.description}`
+    : line;
 }
 
 
@@ -271,6 +476,14 @@ function createBlueCaption() {
   });
 
   caption.after(blueCaption);
+
+  // 기준이 되는 파란 캡션 색을 한 번만 읽어 둡니다
+  const target = blueCaption.querySelector(".slide-title") || blueCaption;
+  const rgb = parseRgb(getComputedStyle(target).color);
+
+  if (rgb) {
+    baseCaptionHsl = rgbToHsl(...rgb);
+  }
 }
 
 
@@ -318,25 +531,10 @@ function updateCaptionOverlap() {
   const imageRect = media.getBoundingClientRect();
   const captionRect = blueCaption.getBoundingClientRect();
 
-  const overlapLeft = Math.max(
-    imageRect.left,
-    captionRect.left
-  );
-
-  const overlapRight = Math.min(
-    imageRect.right,
-    captionRect.right
-  );
-
-  const overlapTop = Math.max(
-    imageRect.top,
-    captionRect.top
-  );
-
-  const overlapBottom = Math.min(
-    imageRect.bottom,
-    captionRect.bottom
-  );
+  const overlapLeft = Math.max(imageRect.left, captionRect.left);
+  const overlapRight = Math.min(imageRect.right, captionRect.right);
+  const overlapTop = Math.max(imageRect.top, captionRect.top);
+  const overlapBottom = Math.min(imageRect.bottom, captionRect.bottom);
 
   if (
     overlapLeft >= overlapRight ||
@@ -359,6 +557,13 @@ function updateCaptionOverlap() {
       ${left}px
     )
   `;
+
+  updateCaptionContrast(media, imageRect, {
+    left: overlapLeft,
+    right: overlapRight,
+    top: overlapTop,
+    bottom: overlapBottom
+  });
 }
 
 
@@ -370,6 +575,8 @@ function renderSlide() {
   if (blueCaption) {
     blueCaption.style.clipPath = "inset(100%)";
   }
+
+  resetCaptionContrast();
 
   if (slides.length === 0) {
     slideTitle.textContent = "No images available";
@@ -391,10 +598,7 @@ function renderSlide() {
 
     element.className = "slide-video";
 
-    element.addEventListener(
-      "loadedmetadata",
-      updateCaptionOverlap
-    );
+    element.addEventListener("loadedmetadata", updateCaptionOverlap);
 
   } else {
     element = document.createElement("img");
@@ -404,16 +608,13 @@ function renderSlide() {
 
     element.className = "slide-image";
 
-    element.addEventListener(
-      "load",
-      updateCaptionOverlap
-    );
+    element.addEventListener("load", updateCaptionOverlap);
   }
 
   element.src = slide.src;
   slideMedia.appendChild(element);
 
-  // Title + meta
+  // Title + meta + description
   slideTitle.textContent = formatCaption(slide);
 
   updateBlueCaptionText();
@@ -473,10 +674,7 @@ document.addEventListener("keydown", (event) => {
 
 /* Window resize */
 
-window.addEventListener(
-  "resize",
-  updateCaptionOverlap
-);
+window.addEventListener("resize", updateCaptionOverlap);
 
 
 /* Initialize */
@@ -522,9 +720,7 @@ function wrapLetters(element) {
 
       // Keep spaces as normal text
       if (/\s/.test(character)) {
-        fragment.appendChild(
-          document.createTextNode(character)
-        );
+        fragment.appendChild(document.createTextNode(character));
         return;
       }
 
@@ -541,7 +737,6 @@ function wrapLetters(element) {
 
   element.dataset.lettersWrapped = "true";
 }
-
 
 
 /* Random rotation, position and color */
@@ -562,20 +757,9 @@ function randomizeLetters(element) {
       ? "var(--caption-orange)"
       : "var(--caption-blue)";
 
-    letter.style.setProperty(
-      "--random-rotation",
-      `${rotation}deg`
-    );
-
-    letter.style.setProperty(
-      "--random-y",
-      `${offsetY}px`
-    );
-
-    letter.style.setProperty(
-      "--random-color",
-      randomColor
-    );
+    letter.style.setProperty("--random-rotation", `${rotation}deg`);
+    letter.style.setProperty("--random-y", `${offsetY}px`);
+    letter.style.setProperty("--random-color", randomColor);
 
     letter.classList.add("is-active");
   });

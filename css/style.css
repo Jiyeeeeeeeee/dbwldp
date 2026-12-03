@@ -5,8 +5,8 @@
   --caption-height: 38px;
 
   --background-color: #ffffff;
-  --caption-orange: #0883ff;
-  --caption-blue: #f9ffc3;
+  --caption-orange: #000000;
+  --caption-blue: #b0dbff;
 }
 
 * {
@@ -31,10 +31,10 @@ body {
   font-weight: 400;
   background: var(--background-color);
   color: #111;
-  line-height: 1;
+  line-height: 1.15;
   font-size: 0.8rem;
   word-break: keep-all;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.05em;
   overflow: hidden;
 }
 
@@ -64,6 +64,7 @@ button {
 
   padding-top: var(--page-padding);
   padding-bottom: 0.35rem;
+  
 
   background: transparent;
   color: #111;
@@ -76,7 +77,7 @@ button {
 
 .header-home-button {
   grid-column: span 3;
-    letter-spacing: 0.05em;
+  letter-spacing: 0.025em;
 
   border: none;
   background: none;
@@ -147,6 +148,7 @@ main {
 
 /* Caption */
 
+
 .slide-caption {
   position: absolute;
   bottom: 0;
@@ -180,7 +182,9 @@ main {
 /* Blue caption overlay */
 
 .slide-caption.is-blue {
-  color: var(--caption-blue);
+  /* JS가 배경을 분석해 --caption-blue-adjusted를 넣으면 그 색을, 없으면 기본 파랑을 씁니다 */
+  color: var(--caption-blue-adjusted, var(--caption-blue));
+  transition: color 0.3s ease;
   z-index: 11;
 
   clip-path: inset(100%);
