@@ -500,6 +500,19 @@ function updateBlueCaptionText() {
 }
 
 
+/* Show only the black caption (no overlap with the image) */
+
+function hideBlueCaption() {
+  if (blueCaption) {
+    blueCaption.style.clipPath = "inset(100%)";
+  }
+
+  if (caption) {
+    caption.style.clipPath = "none";
+  }
+}
+
+
 /* Calculate image overlap */
 
 function updateCaptionOverlap() {
@@ -508,7 +521,7 @@ function updateCaptionOverlap() {
   const media = slideMedia.querySelector("img, video");
 
   if (!media) {
-    blueCaption.style.clipPath = "inset(100%)";
+    hideBlueCaption();
     return;
   }
 
@@ -516,7 +529,7 @@ function updateCaptionOverlap() {
     media.tagName === "IMG" &&
     (!media.complete || media.naturalWidth === 0)
   ) {
-    blueCaption.style.clipPath = "inset(100%)";
+    hideBlueCaption();
     return;
   }
 
@@ -524,7 +537,7 @@ function updateCaptionOverlap() {
     media.tagName === "VIDEO" &&
     media.readyState === 0
   ) {
-    blueCaption.style.clipPath = "inset(100%)";
+    hideBlueCaption();
     return;
   }
 
@@ -540,7 +553,7 @@ function updateCaptionOverlap() {
     overlapLeft >= overlapRight ||
     overlapTop >= overlapBottom
   ) {
-    blueCaption.style.clipPath = "inset(100%)";
+    hideBlueCaption();
     return;
   }
 
@@ -558,6 +571,21 @@ function updateCaptionOverlap() {
     )
   `;
 
+  // 검은 캡션은 파란 캡션이 보이는 영역만큼 구멍을 내서 숨깁니다.
+  // 두 글자가 겹치면 파란 글자 가장자리로 검은 글자가 비쳐 테두리처럼 보이기 때문입니다.
+  const holeRight = captionRect.width - right;
+  const holeBottom = captionRect.height - bottom;
+
+  caption.style.clipPath = `polygon(
+    evenodd,
+    0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    ${left}px ${top}px,
+    ${holeRight}px ${top}px,
+    ${holeRight}px ${holeBottom}px,
+    ${left}px ${holeBottom}px,
+    ${left}px ${top}px
+  )`;
+
   updateCaptionContrast(media, imageRect, {
     left: overlapLeft,
     right: overlapRight,
@@ -573,7 +601,7 @@ function renderSlide() {
   slideMedia.replaceChildren();
 
   if (blueCaption) {
-    blueCaption.style.clipPath = "inset(100%)";
+    hideBlueCaption();
   }
 
   resetCaptionContrast();
