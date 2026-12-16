@@ -12,22 +12,38 @@
 <body>
   <!-- UNDER CONSTRUCTION: 이 블록만 지우면 원래 사이트가 다시 보입니다 -->
   <div id="under-construction" lang="en" style="position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:#fff;color:#000;font-family:Times,'Times New Roman',serif;font-size:13px;letter-spacing:0.01em;">
-    <span class="uc-scramble" style="letter-spacing:0.05em;">UNDER CONSTRUCTION...</span>
+    <span class="uc-scramble" style="letter-spacing:0.05em;">UNDER CONSTRUCTION..</span>
     <a class="uc-scramble" href="mailto:yoojiyekr@gmail.com" style="color:inherit;text-decoration:none;">yoojiyekr@gmail.com</a>
   </div>
   <style>html,body{overflow:hidden !important;}</style>
   <script>
+    var UC_FONTS = [
+      "Times,'Times New Roman',serif",
+      "Helvetica,Arial,sans-serif",
+      "'Courier New',Courier,monospace"
+    ];
+    function ucPick() { return UC_FONTS[Math.floor(Math.random() * UC_FONTS.length)]; }
+    function ucRender(el, chars) {
+      el.textContent = "";
+      chars.forEach(function (ch) {
+        var s = document.createElement("span");
+        s.textContent = ch.c;
+        s.style.fontFamily = ch.f;
+        el.appendChild(s);
+      });
+    }
     document.querySelectorAll(".uc-scramble").forEach(function (el) {
-      var original = el.textContent;
+      var original = el.textContent.split("").map(function (c) { return { c: c, f: ucPick() }; });
+      ucRender(el, original);
       function shuffle() {
-        var c = original.split("");
+        var c = original.slice();
         for (var i = c.length - 1; i > 0; i--) {
           var j = Math.floor(Math.random() * (i + 1)), t = c[i]; c[i] = c[j]; c[j] = t;
         }
-        el.textContent = c.join("");
+        ucRender(el, c);
       }
       el.addEventListener("mouseenter", shuffle);
-      el.addEventListener("mouseleave", function () { el.textContent = original; });
+      el.addEventListener("mouseleave", function () { ucRender(el, original); });
     });
   </script>
   <!-- /UNDER CONSTRUCTION -->
